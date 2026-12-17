@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>Poppy Planet</title>
+    <style>
+      html,body { margin:0; height:100%; overflow:hidden; background:#080922; }
+      #game,#ui { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+      #game { cursor:grab; }
+      #game:active { cursor:grabbing; }
+      #ui { pointer-events:none; }
+      #walk:not([hidden]) { position:fixed; inset:clamp(16px,3vw,36px) clamp(16px,3vw,44px) auto;
+        display:flex; justify-content:space-between; align-items:center; pointer-events:none; user-select:none; }
+      h1 { display:flex; align-items:center; gap:9px; margin:0; color:white; font:italic 1000 clamp(21px,2.5vw,32px)/1 'Segoe UI',sans-serif;
+        letter-spacing:-1.3px; filter:drop-shadow(0 2px 5px #21113855); }
+      h1 svg { width:1.75em; overflow:visible; }
+      nav { display:flex; gap:9px; pointer-events:auto; }
+      button { display:grid; place-items:center; border:1px solid #ffffff54; border-radius:50%; width:44px; height:44px;
+        color:white; background:#20183c59; backdrop-filter:blur(16px); cursor:pointer; box-shadow:0 3px 12px #21113810; }
+      button:hover { background:#743dd6cc; }
+      button[aria-pressed=true].camera { background:#7945cb80; border-color:#ffffffbf; }
+      button:active { transform:scale(.94); }
+      button svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:2; }
+      [aria-pressed=false] .on,[aria-pressed=true] .off {display:none}
+      @media(max-width:520px) { button {width:36px;height:36px} nav {gap:5px} h1 {gap:4px} }
+      @media(max-width:410px) { h1 {font-size:0} h1 svg {width:42px} }
+    </style>
+  </head>
+  <body>
+    <canvas id="game" aria-label="Poppy 的星球，拖动旋转视角，滚轮缩放"></canvas>
+    <div id="ui"></div>
+    <header id="walk" hidden>
+      <h1><svg viewBox="0 0 60 50" aria-hidden="true">
+        <defs><linearGradient id="fur" x2=".3" y2="1"><stop stop-color="#ffa0eb"/><stop offset="1" stop-color="#8744ed"/></linearGradient></defs>
+        <g transform="rotate(-16 30 25)" stroke="white" stroke-width="2.6">
+          <path fill="url(#fur)" d="M11 25Q10 -2 17 4L24 9Q30 7 36 9L44 4Q50 0 49 25A19 18 0 1 1 11 25Z"/>
+          <path fill="none" d="M11 21C-23 40 83 40 49 21"/>
+          <path stroke-linecap="round" d="M23 20v3m11 -2q3 -4 6 0"/>
+        </g><path fill="#fff5a7" d="M51 0Q52 7 59 8Q52 9 51 16Q50 9 43 8Q50 7 51 0"/>
+      </svg>Poppy Planet</h1>
+      <nav aria-label="漫游控制">
+        <button class="camera" id="planet" title="星球全景" aria-label="星球全景" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8"/>
+          <path d="M4 12c-6 5-2 7 9 3S26 5 19 7"/>
+        </svg></button>
+        <button class="camera" id="locate" title="定位 Poppy" aria-label="定位 Poppy" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/>
+          <path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>
+        </svg></button>
+        <button id="sound" title="环境音" aria-label="环境音" aria-pressed="false"><svg viewBox="0 0 24 24">
+          <path d="M3 9H7L12 5V19L7 15H3Z"/><path class="off" d="M16 10l5 5m0-5-5 5"/><path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
+        </svg></button>
+        <button id="pause" title="暂停或继续漫游" aria-label="暂停漫游" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor" style="fill:currentColor">
+          <path class="off" d="M7 5h2v14H7zm8 0h2v14h-2z"/><path class="on" d="M7 5l12 7-12 7z"/>
+        </svg></button>
+        <button id="shuffle" title="随机换个落点" aria-label="随机换个落点"><svg viewBox="0 0 24 24">
+          <path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2q2 0 4.5-3M14 9q2-3 5-3h2m-3-3 3 3-3 3"/>
+        </svg></button>
+      </nav>
+    </header>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
+
