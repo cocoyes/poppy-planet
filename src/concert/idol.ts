@@ -1,5 +1,6 @@
 import { joint, PI, type Parts } from './parts';
-import type { Object3D } from 'three';
+import { Pose } from './choreography';
+import { MathUtils as M, type Object3D } from 'three';
 
 const skin=0xffd2bc, ink=0x211633, gold=0xffb942, white=0xfff6fe;
 const palette=[
@@ -10,8 +11,8 @@ const palette=[
 
 export function idol({root,add}:Parts,index:number) {
   const [costume,hair,shine]=palette[index];
-  const x=(index-1)*3.28;
-  const base=joint(root,x,.89,index===1?1.14:-.12);
+  const pose=new Pose(index);
+  const base=joint(root);
   const torso=joint(base,0,1);
   const head=joint(torso,0,1.01,.02);
   const lead=index===1;
@@ -75,16 +76,16 @@ export function idol({root,add}:Parts,index:number) {
     add(elbow,'rod',ink,0,-.214,0,.108,.123,.105);
     add(elbow,'rod',gold,0,-.266,0,.109,.031,.107);
     oval(elbow,skin,0,-.34,.018,.103,.124,.086);
-    if(s===-1) {
-      const mic=joint(elbow,0,-.347,.062);
+    const mic=s===-1?joint(elbow,0,-.347,.062):null;
+    if(mic) {
       mic.rotation.x=PI*.44;
       add(mic,'rod',ink,0,0,0,.046,.356,.046);
-      oval(mic,ink,0,.2,0,.096,.112,.096);
+      oval(mic,ink,0,.212,0,.106,.116,.106);
       add(mic,'rod',shine,0,.117,0,.075,.034,.075);
     }
-    return {s,leg,shin,arm,elbow,eye,pony};
+    return {s,leg,shin,arm,elbow,eye,pony,mic};
   });
-  oval(head,0x821c46,0,-.296,.551,.093,.081,.03);
+  const mouth=oval(head,0x821c46,0,-.296,.551,.093,.081,.03);
   oval(head,0xff688c,0,-.329,.569,.065,.033,.016);
   for(let i=-2;i<=2;i++) {
     const edge=Math.abs(i);
@@ -96,26 +97,57 @@ export function idol({root,add}:Parts,index:number) {
   add(head,'box',gold,.421,.238,.531,.231,.052,.056).rotation.z=.83;
   add(head,'box',gold,.421,.238,.531,.231,.052,.056).rotation.z=-.74;
 
-  // Two side steps, alternating diagonal reaches, double overhead cheer, jump.
-  return (beat:number,spacing:number)=>{
-    const a=beat*PI, sway=Math.sin(a), bounce=Math.sin(a*2);
-    const phrase=beat%8, lift=Math.max(0,Math.sin((phrase-7)*PI))*(phrase>7?1:0);
-    base.position.x=(index-1)*spacing+.22*sway;
-    base.position.y=.848+.017*(1-bounce)+lift*.28;
-    torso.rotation.set(.06*bounce,-.24*sway,-.105*sway);
-    head.rotation.set(.065*bounce,.15*sway,.125*Math.cos(a));
-    for(const {s,leg,shin,arm,elbow,eye,pony} of sides) {
+  function dance(beat:number,spacing:number) {
+    pose.update(beat,spacing);
+    const {stride,jump,wave,singAlong,solo,kick}=pose;
+    const a=beat*PI, sway=Math.sin(a), bounce=Math.sin(2*a);
+    const walk=Math.abs(stride), danceWeight=1-walk;
+    base.position.copy(pose.position);
+    base.rotation.y=pose.yaw;
+    torso.rotation.set(.055*bounce+.32*singAlong-.17*kick,
+      -.19*sway+.12*wave,-.095*sway+.14*solo);
+    head.rotation.set(.06*bounce-.12*singAlong,.11*sway,.12*Math.cos(a)-.12*wave);
+    mouth.scale.y=.056+.039*(.5+.5*bounce)+.024*singAlong;
+    for(const {s,leg,shin,arm,elbow,eye,pony,mic} of sides) {
       const step=Math.max(0,s*sway);
-      const reach=phrase<4 ? .5+.5*s*sway : phrase<6 ? .5+.5*Math.cos(a*2) : .5+.5*Math.cos(a);
-      leg.rotation.z=s*(.16+.31*step);
-      leg.rotation.x=-.46*step-.27*lift;
-      shin.rotation.x=.68*step+.64*lift;
-      arm.rotation.z=s*(.72+1.62*reach+.31*lift);
-      arm.rotation.x=-.42-.38*(1-reach);
-      elbow.rotation.x=-.43-.67*(1-reach);
-      elbow.rotation.z=s*(.24+.16*bounce);
-      pony.rotation.z=s*(.16*bounce+.16*lift);
+      const reach=.5+.5*(beat%8<4?s*sway:bounce);
+      const legKick=s>0?kick:0;
+      // Alternate planted and swinging feet. The ankle travels backwards
+      // during contact; solve the two leg joints for the raised return arc.
+      const footZ=stride*s*.405*(2/PI)*Math.asin(Math.cos(a));
+      const footY=.774-.18*Math.max(0,-s*sway);
+      const knee=Math.acos(Math.min(1,Math.hypot(footY,footZ)/.812));
+      leg.rotation.z=s*((.16+.31*step)*danceWeight+.05*walk);
+      leg.rotation.x=(-.46*step-.27*jump)*danceWeight-
+        walk*(Math.atan2(footZ,footY)+knee)-.94*legKick;
+      shin.rotation.x=(.68*step+.64*jump)*danceWeight+walk*2*knee-.24*legKick;
+
+      let spread=(.72+1.62*reach+.31*jump)*danceWeight+.27*walk;
+      let swing=(-.42-.38*(1-reach))*danceWeight+.68*stride*s*Math.cos(a);
+      let bend=-.43-.67*(1-reach);
+      let wrist=s*(.24+.16*bounce);
+      if(lead) {
+        // Wave over the left section, then offer the mic to the right.
+        const interaction=wave+singAlong;
+        spread=M.lerp(spread,mic ? .18 : 2.31+.38*bounce,interaction);
+        swing=M.lerp(swing,mic ? -1.45-.38*wave : -.26,interaction);
+        bend=M.lerp(bend,mic ? -.17 : -.47,interaction);
+        wrist=M.lerp(wrist,mic ? -.05 : .4*sway,interaction);
+        if(mic) mic.rotation.x=PI*.44+1.13*singAlong;
+      } else if(index===0) {
+        spread+=(1.58+.43*jump-spread)*solo;
+        swing*=1-solo;
+        bend*=1-solo;
+      } else {
+        spread+=(1.24+s*.81*sway-spread)*solo;
+        swing-=.51*solo;
+        bend-=.38*solo;
+      }
+      arm.rotation.set(swing,0,s*spread,'ZXY');
+      elbow.rotation.set(bend,0,wrist);
+      pony.rotation.z=s*(.16*bounce+.16*jump+.21*solo);
       eye.scale.y=1-.94*Math.pow(Math.max(0,Math.cos(a*.5+index*.26)),70);
     }
-  };
+  }
+  return {dance,pose};
 }

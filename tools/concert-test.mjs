@@ -8,6 +8,28 @@ const server=await createServer({server:{host:'127.0.0.1',hmr:false,watch:null}}
 let browser;
 try {
   await server.listen();
+  const { Pose }=await server.ssrLoadModule('/src/concert/choreography.ts');
+  for(const spacing of [2.22,3.28]) {
+    const poses=[0,1,2].map(i=>new Pose(i));
+    const previous=poses.map(()=>new Vector3());
+    for(let frame=0;frame<=48*30;frame++) {
+      const beat=frame/30;
+      for(const [i,pose] of poses.entries()) {
+        pose.update(beat,spacing);
+        const {x,z}=pose.position;
+        const front=Math.abs(x)<1.12?7.18:2.53-.31*Math.max(0,Math.abs(x)-1.4);
+        assert.ok(z<front-.26 && z>-2,'performer left the stage');
+        if(frame) assert.ok(previous[i].distanceTo(pose.position)<.11,'position discontinuity');
+        previous[i].copy(pose.position);
+        for(let j=0;j<i;j++)
+          assert.ok(pose.position.distanceTo(poses[j].position)>1.42,'performers too close');
+      }
+      if(beat===14) assert.ok(poses[1].position.z>5.9 && poses[1].wave===1);
+      if(beat===18) assert.equal(poses[1].singAlong,1);
+      if(beat===30) assert.equal(poses[0].solo,1);
+      if(beat===35.5) assert.ok(poses[2].kick>.95);
+    }
+  }
   const { route, seats }=await server.ssrLoadModule('/src/concert/aisles.ts');
   // Complete a circuit through the front, side and rear aisles. Check each
   // step against real seat footprints and the thrust stage.

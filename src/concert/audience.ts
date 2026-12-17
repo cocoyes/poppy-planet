@@ -39,13 +39,14 @@ export function audience(scene:T.Scene) {
   }
   const sync=build();
   const sight=new T.Vector3(),rel=new T.Vector3();
-  return (beat:number,camera:T.Camera,poppy:T.Vector3)=>{
+  return (beat:number,camera:T.Camera,poppy:T.Vector3,wave:number,singAlong:number)=>{
     sight.subVectors(camera.position,poppy);
     sight.y=0;
     const len=sight.length();
     sight.normalize();
     for(const {body,arm,phase,side} of fans) {
-      arm.rotation.z=-side*.37+.34*Math.sin(beat*PI+phase*.55);
+      const response=(body.position.x<0?wave:singAlong)*Math.max(0,Math.sin(beat*PI*2-phase*.15));
+      arm.rotation.z=-side*.37+.34*Math.sin(beat*PI+phase*.55)+response*side*.23;
       arm.rotation.x=-.26+.17*Math.cos(beat*PI+phase);
       // Keep a clear sightline to the mascot in close tracking shots.
       rel.subVectors(body.position,poppy);
@@ -54,7 +55,7 @@ export function audience(scene:T.Scene) {
       const clearance=1+along*(camera.position.y-1)/Math.max(.1,len);
       const mask=along>0 && along<len+.5 ? (1-T.MathUtils.smoothstep(cross,.85,1.64))*
         (1-T.MathUtils.smoothstep(clearance,1.55,2.95)) : 0;
-      body.scale.y=.9*(1-.36*mask)*(1+.024*Math.cos(beat*PI*2+phase));
+      body.scale.y=.9*(1-.36*mask)*(1+.024*Math.cos(beat*PI*2+phase)+.13*response);
       arm.rotation.x-=1.27*mask;
     }
     sync();

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { parts, PI } from './parts';
 import { gallery } from './gallery';
+import type { Pose } from './choreography';
 import screenUrl from './screens.webp';
 
 const pink=0xff72eb, ice=0x7ddfff, violet=0xb66aff;
@@ -230,13 +231,17 @@ export function stage(scene:T.Scene,soft:T.Texture,screens:T.Texture) {
   dust.setAttribute('position',new T.Float32BufferAttribute(points,3));
   const glitter=new T.Points(dust,new T.PointsMaterial({map:soft,size:.103,color:0xffc4ff,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));
   scene.add(glitter);
-  return (beat:number,camera:T.Camera,spacing:number)=>{
+  return (beat:number,camera:T.Camera,poses:Pose[])=>{
     walls(camera);
     roof.visible=camera.position.y<6.26;
     clock.value=beat;
     glitter.position.y=Math.sin(beat*.26)*.84;
     glitter.rotation.y=.08*Math.sin(beat*.21);
-    pools.forEach((p,i)=>p.position.x=(i-1)*spacing+.22*Math.sin(beat*PI));
+    pools.forEach((p,i)=>{
+      const {position,jump}=poses[i];
+      p.position.set(position.x,.875,position.z);
+      p.scale.setScalar(1-.28*jump);
+    });
     bars.forEach((bar,i)=>{
       const h=.093+.424*Math.pow(Math.sin(i*.32+beat*1.53)*Math.cos(i*.41-beat*.76),2);
       bar.scale.y=h;bar.position.y=.152+h/2;
