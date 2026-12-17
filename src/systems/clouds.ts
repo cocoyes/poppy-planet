@@ -156,6 +156,11 @@ function buildClouds() {
 
 const COMMON_GLSL = /* glsl */ `
 uniform sampler2D uData;
+uniform float uMapView;
+// Keep the cloud rim while clearing the view of selectable terrain.
+float mapVisibility(vec3 centre) {
+  return 1.0 - uMapView * smoothstep(.43,.68,dot(normalize(centre),normalize(cameraPosition)));
+}
 vec3 rotAxis(vec3 v, vec3 a, float ang) {
   float c = cos(ang), s = sin(ang);
   return v * c + cross(a, v) * s + a * dot(a, v) * (1.0 - c);
@@ -200,7 +205,7 @@ void main() {
   vec3 light = planetSunTint(h) * smoothstep(-.55,.85,dot(n,uSunDir));
   vec3 ambient = planetAmbient(h, .5+.5*dot(n,up));
   float alpha = smoothstep(1.,1.9,length(cameraPosition-c)/r);
-  vColor = vec4(ambient + light, alpha);
+  vColor = vec4(ambient + light, alpha * mapVisibility(cc));
   gl_Position = projectionMatrix * viewMatrix * vec4(point,1.);
 }`;
 const liveFragment = /* glsl */ `
@@ -236,7 +241,7 @@ void main() {
   float rb = r * max(shape.x, 1.0);
   float dist = length(cameraPosition - c);
   // fade puffs the camera is about to enter (post takes over with in-cloud fog)
-  vFade = smoothstep(0.95 * rb, 1.9 * rb, dist);
+  vFade = smoothstep(0.95 * rb, 1.9 * rb, dist) * mapVisibility(cc);
   // Screen-space bounding box of the puff's bounding sphere (view-space AABB corners projected).
   // If the sphere reaches the near plane, cover the whole screen. Depth comes from gl_FragDepth.
   vec3 cv = (viewMatrix * vec4(c, 1.0)).xyz;
@@ -443,7 +448,8 @@ export default function createClouds(ctx: Ctx): CloudsSystem {
   geo.setAttribute('aIdx', idxAttr);
   geo.instanceCount = N;
 
-  const uniforms = { ...planetUniforms, uData: { value: tex }, uMoonDir: atmosUniforms.uMoonDir };
+  const uniforms = { ...planetUniforms, uData: { value: tex }, uMoonDir: atmosUniforms.uMoonDir, uMapView: { value: 0 } };
+  const walk = ctx.mode === 'play' && !new URLSearchParams(location.search).has('explore');
   const mat = new THREE.ShaderMaterial({
     name: 'clouds',
     uniforms,
@@ -542,7 +548,8 @@ export default function createClouds(ctx: Ctx): CloudsSystem {
       skyAmbientCPU(h, ambC);
       cloudFog.color.setRGB(tint.r * 1.15 + ambC.r * 0.9, tint.g * 1.15 + ambC.g * 0.9, tint.b * 1.15 + ambC.b * 0.9);
       const f = Math.min(1, fog);
-      cloudFog.amount = f * f * (3 - 2 * f) * 0.97;
+      uniforms.uMapView.value = walk ? THREE.MathUtils.smoothstep(camLen,R+8,R+16) : 0;
+      cloudFog.amount = f * f * (3 - 2 * f) * 0.97 * (1-uniforms.uMapView.value);
       updateMoonDir(c.sunDir);
     },
   };

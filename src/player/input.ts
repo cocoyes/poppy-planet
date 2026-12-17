@@ -15,6 +15,9 @@ export class Input {
   private dx = 0;
   private dy = 0;
   private jumpEdge = false;
+  private stickX = 0;
+  private stickZ = 0;
+  private resetTouch?: () => void;
   /** true while we are playing without pointer lock (lock refused): look by dragging. */
   dragLook = false;
   private dragging = false;
@@ -59,6 +62,72 @@ export class Input {
     return document.pointerLockElement === this.canvas;
   }
 
+  bindTouch(root: HTMLElement, pause: () => void) {
+    this.dragLook = true;
+    root.classList.add('tp-touch');
+    const pad = document.createElement('div');
+    pad.className = 'tp-pad';
+    pad.innerHTML = `<div class="tp-stick tp-glass"><span></span></div>
+      <div class="tp-actions">
+        <button data-action="pause">Pause</button><button data-action="sound">Sound</button>
+        <button data-action="fly">Fly</button><button data-action="Space">Jump</button>
+        <button data-action="KeyC">Down</button>
+      </div>`;
+    root.appendChild(pad);
+    const stick = pad.querySelector<HTMLElement>('.tp-stick')!;
+    const knob = stick.querySelector('span')!;
+    let moveId = -1, lookId = -1, x = 0, y = 0;
+    const resetStick = () => {
+      moveId = -1;
+      this.stickX = this.stickZ = 0;
+      knob.style.transform = '';
+    };
+    this.resetTouch = () => { resetStick(); lookId = -1; };
+    stick.onpointermove = e => {
+      if (moveId !== e.pointerId) return;
+      const box = stick.getBoundingClientRect();
+      const dx = e.clientX-box.left-box.width/2, dy = e.clientY-box.top-box.height/2;
+      const scale = Math.max(36, Math.hypot(dx,dy));
+      this.stickX = dx/scale;
+      this.stickZ = -dy/scale;
+      knob.style.transform = `translate(${this.stickX*36}px,${-this.stickZ*36}px)`;
+    };
+    stick.onpointerdown = e => {
+      if (moveId !== -1) return;
+      stick.setPointerCapture(moveId = e.pointerId);
+      stick.onpointermove!(e);
+    };
+    stick.onlostpointercapture = e => { if (moveId === e.pointerId) resetStick(); };
+    this.canvas.onpointerdown = e => {
+      if (!this.enabled || e.pointerType === 'mouse' || lookId !== -1) return;
+      this.canvas.setPointerCapture(lookId = e.pointerId);
+      x = e.clientX;
+      y = e.clientY;
+    };
+    this.canvas.onpointermove = e => {
+      if (lookId !== e.pointerId) return;
+      this.dx += (e.clientX-x)*2;
+      this.dy += (e.clientY-y)*2;
+      x = e.clientX;
+      y = e.clientY;
+    };
+    this.canvas.onlostpointercapture = e => { if (lookId === e.pointerId) lookId = -1; };
+    for (const btn of pad.querySelectorAll('button')) {
+      const action = btn.dataset.action!;
+      if (action === 'pause') btn.onclick = pause;
+      else if (action === 'sound') btn.onclick = () => this.ev.onMute();
+      else if (action === 'fly') btn.onclick = () => this.ev.onFly();
+      else {
+        btn.onpointerdown = e => {
+          btn.setPointerCapture(e.pointerId);
+          this.keys.add(action);
+          if (action === 'Space') this.jumpEdge = true;
+        };
+        btn.onlostpointercapture = () => this.keys.delete(action);
+      }
+    }
+  }
+
   requestLock() {
     // Refusals arrive as a 'pointerlockerror' event (handled in the constructor); the promise form
     // rejects too, so swallow that to avoid an unhandled rejection.
@@ -71,6 +140,8 @@ export class Input {
   }
 
   release() {
+    this.resetTouch?.();
+    this.dx = this.dy = 0;
     this.keys.clear();
     this.jumpEdge = false;
     this.dragging = false;
@@ -86,10 +157,10 @@ export class Input {
   read(out: MoveInput): MoveInput {
     const k = this.keys;
     const a = (...c: string[]) => (c.some((x) => k.has(x)) ? 1 : 0);
-    out.z = a('KeyW', 'ArrowUp') - a('KeyS', 'ArrowDown');
-    out.x = a('KeyD', 'ArrowRight') - a('KeyA', 'ArrowLeft');
+    out.z = this.stickZ || a('KeyW', 'ArrowUp') - a('KeyS', 'ArrowDown');
+    out.x = this.stickX || a('KeyD', 'ArrowRight') - a('KeyA', 'ArrowLeft');
     out.y = a('Space') - a('KeyC', 'ControlLeft', 'ControlRight');
-    out.run = !!a('ShiftLeft', 'ShiftRight');
+    out.run = !!a('ShiftLeft', 'ShiftRight') || Math.hypot(this.stickX,this.stickZ) > .92;
     out.jump = this.jumpEdge;
     this.jumpEdge = false;
     return out;

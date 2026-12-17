@@ -11,6 +11,7 @@ import { rng } from '../core/noise';
 import { findCoast, heightAt, LANDMARKS, offsetDir, R, surfacePoint, tangentFrame, uprightQuaternion } from '../core/terrain';
 import { col, M, MeshBuilder, mixc, shade, type V3 } from '../village/builder';
 import { lighthouse, rowingBoat, windmill, windmillSails } from '../village/landmarks';
+import { buildVenue } from '../village/venue';
 import { beamMaterial, haloMaterial, smokeMaterial, villageMaterial } from '../village/materials';
 import {
   barrel, bench, bush, cottage, crate, houseAO, marketStall, PAL, pick, propAO, signpost, streetLamp, vegPatch, well,
@@ -116,6 +117,11 @@ export default function createVillage(ctx: Ctx): System {
     const fw = [4.5, 3.9, 6.3, 4.1][hs.kind], fd = [3.7, 3.7, 3.6, 4.5][hs.kind];
     const { h } = footing(dir, yaw, fw, fd);
     const world = frameAt(dir, yaw, h);
+    if (i === 2) {
+      buildVenue(ctx.scene, world);
+      addCollider(world, new THREE.Vector3(), 3.08);
+      return;
+    }
     const lean = [(hr() - 0.5) * 0.2, (hr() - 0.5) * 0.14];
     const top = [2.8, 4.8, 2.9, 3.0][hs.kind];
     b.begin(world, houseAO(0.32, top + 0.32), (p) => {

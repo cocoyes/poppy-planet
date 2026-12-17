@@ -2,35 +2,62 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="icon" href="data:," />
     <title>Poppy Planet</title>
     <style>
       html,body { margin:0; height:100%; overflow:hidden; background:#080922; }
       #game,#ui { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
-      #game { cursor:grab; }
+      #game { cursor:grab; -webkit-touch-callout:none; user-select:none; }
       #game:active { cursor:grabbing; }
+      .show-control { position:fixed; top:calc(16px + env(safe-area-inset-top)); width:46px; height:46px;
+        border-radius:50%; color:white; background:#23123545; border:1px solid #ffffff4d;
+        cursor:pointer; touch-action:manipulation; backdrop-filter:blur(9px); }
+      .show-control svg { width:24px; vertical-align:middle; fill:none; stroke:currentColor; stroke-width:2;
+        stroke-linecap:round; stroke-linejoin:round; }
+      #exit-show { left:calc(16px + env(safe-area-inset-left)); }
+      #show-music { right:calc(16px + env(safe-area-inset-right)); }
+      #show-music[aria-pressed=true] { background:#a245c880; }
+      #walk #concert { background:linear-gradient(135deg,#ed59bedd,#7236d8ed); }
+      @media(max-width:380px) { #walk h1 { display:none } #walk nav {width:100%;justify-content:space-between} }
       #ui { pointer-events:none; }
       #walk:not([hidden]) { position:fixed; inset:clamp(16px,3vw,36px) clamp(16px,3vw,44px) auto;
         display:flex; justify-content:space-between; align-items:center; pointer-events:none; user-select:none; }
-      h1 { display:flex; align-items:center; gap:9px; margin:0; color:white; font:italic 1000 clamp(21px,2.5vw,32px)/1 'Segoe UI',sans-serif;
+      #walk h1 { display:flex; align-items:center; gap:9px; margin:0; color:white; font:italic 1000 clamp(21px,2.5vw,32px)/1 'Segoe UI',sans-serif;
         letter-spacing:-1.3px; filter:drop-shadow(0 2px 5px #21113855); }
-      h1 svg { width:1.75em; overflow:visible; }
+      #walk h1 svg { width:1.75em; overflow:visible; }
       nav { display:flex; gap:9px; pointer-events:auto; }
-      button { display:grid; place-items:center; border:1px solid #ffffff54; border-radius:50%; width:44px; height:44px;
+      #walk button { display:grid; place-items:center; border:1px solid #ffffff54; border-radius:50%; width:44px; height:44px;
         color:white; background:#20183c59; backdrop-filter:blur(16px); cursor:pointer; box-shadow:0 3px 12px #21113810; }
-      button:hover { background:#743dd6cc; }
-      button[aria-pressed=true].camera { background:#7945cb80; border-color:#ffffffbf; }
-      button:active { transform:scale(.94); }
-      button svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:2; }
+      @media(hover:hover) { #walk button:hover { background:#743dd6cc; } }
+      #walk button[aria-pressed=true].camera { background:#7945cb80; border-color:#ffffffbf; }
+      #walk button:active { transform:scale(.94); }
+      #walk button svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:2; }
       [aria-pressed=false] .on,[aria-pressed=true] .off {display:none}
-      @media(max-width:520px) { button {width:36px;height:36px} nav {gap:5px} h1 {gap:4px} }
-      @media(max-width:410px) { h1 {font-size:0} h1 svg {width:42px} }
+      #walk { padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+      #walk nav button { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+      @media(max-width:540px) { nav {gap:4px} #walk h1 {font-size:0;gap:0} #walk h1 svg {width:40px} }
+      @media(max-width:330px) { nav {gap:2px} #walk button {width:42px;height:42px} }
+      #walk-status,#destination { position:fixed; pointer-events:none; }
+      #walk-status { bottom:calc(26px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+        white-space:nowrap; color:white; font:500 14px/1.5 system-ui,sans-serif; border:1px solid #ffffff52;
+        padding:9px 18px; border-radius:24px; background:#25183aba; backdrop-filter:blur(12px); }
+      #destination { width:12px; height:12px; border:3px solid white; background:#a361ee; border-radius:50% 50% 50% 0;
+        transform:translate(-50%,-115%) rotate(-45deg); box-shadow:0 2px 7px #2c154988; }
+      #destination::after { content:""; position:absolute; inset:4px; background:white; border-radius:50%; }
     </style>
   </head>
   <body>
-    <canvas id="game" aria-label="Poppy 的星球，拖动旋转视角，滚轮缩放"></canvas>
+    <canvas id="game" aria-label="点击陆地让 Poppy 前往，拖动旋转视角，滚轮或双指缩放"></canvas>
+    <div id="destination" hidden></div>
+    <div id="walk-status" role="status" hidden></div>
     <div id="ui"></div>
+    <button class="show-control" id="exit-show" aria-label="返回星球" title="返回星球" hidden>
+      <svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+    </button>
+    <button class="show-control" id="show-music" aria-label="演唱会音乐" title="演唱会音乐" hidden>
+      <svg viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/><path class="off" d="M3 3l18 18"/></svg>
+    </button>
     <header id="walk" hidden>
       <h1><svg viewBox="0 0 60 50" aria-hidden="true">
         <defs><linearGradient id="fur" x2=".3" y2="1"><stop stop-color="#ffa0eb"/><stop offset="1" stop-color="#8744ed"/></linearGradient></defs>
@@ -41,6 +68,9 @@
         </g><path fill="#fff5a7" d="M51 0Q52 7 59 8Q52 9 51 16Q50 9 43 8Q50 7 51 0"/>
       </svg>Poppy Planet</h1>
       <nav aria-label="漫游控制">
+        <button id="concert" title="进入 Poptix 演唱会" aria-label="进入 Poptix 演唱会"><svg viewBox="0 0 24 24">
+          <path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/>
+        </svg></button>
         <button class="camera" id="planet" title="星球全景" aria-label="星球全景" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="8"/>
           <path d="M4 12c-6 5-2 7 9 3S26 5 19 7"/>
@@ -63,4 +93,3 @@
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
-

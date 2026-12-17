@@ -136,6 +136,12 @@ export class Hud {
     if (m === this.mode) return;
     const prev = this.mode;
     this.mode = m;
+    const fly = this.root.querySelector<HTMLElement>('[data-action="fly"]');
+    if (fly) {
+      fly.textContent = m === 'Flying' ? 'Land' : 'Fly';
+      this.root.querySelector<HTMLElement>('[data-action="Space"]')!.textContent = m === 'Flying' ? 'Up' : 'Jump';
+    }
+    this.root.dataset.mode = m;
     this.chipText.textContent = m;
     this.chipIcon.innerHTML = m === 'Flying' ? ICON.fly : m === 'Swimming' ? ICON.swim : ICON.walk;
     this.chip.dataset.mode = m;

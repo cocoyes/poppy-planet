@@ -6,6 +6,7 @@ import { R } from './terrain';
 export type Mode = 'play' | 'shot' | 'cinematic';
 
 export interface System {
+  renderInterior?(dt: number): boolean;
   beforeFrame?(ctx: Ctx): void;
   /** Called once per frame before rendering. Read ctx.time / ctx.dt / ctx.sunDir. */
   update?(ctx: Ctx): void;

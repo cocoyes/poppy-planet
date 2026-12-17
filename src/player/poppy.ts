@@ -38,7 +38,7 @@ function faceMap() {
   return map;
 }
 
-export function createPoppy() {
+export function createPoppy(live = false) {
   const group = (parent?: T.Object3D, x=0, y=0, z=0) => {
     const g = new T.Group();
     g.position.set(x,y,z);
@@ -137,7 +137,8 @@ export function createPoppy() {
   const tail = group(body,0,.62,-.4);
   tube(tail,snow,.144,[[0,0,0],[.18,-.132,-.27],[.529,-.08,-.489],[.665,.142,-.6]]);
   part(tail,snow,.665,.142,-.6,.145,.162,.145);
-  // A soft studio fill on the character only, including on the night side.
+  // The concert has its own colored fill lights and a linear bloom pass.
+  // Reserve highlight headroom on the white fur before the 8-bit target.
   root.traverse(obj => {
     if (!(obj instanceof T.Mesh) || !(obj.material instanceof T.MeshStandardMaterial)) return;
     obj.material.onBeforeCompile = shader => {
@@ -164,27 +165,32 @@ export function createPoppy() {
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
         reflectedLight.indirectDiffuse += diffuseColor.rgb *
-          mix(vec3(.29,.19,.39), vec3(.72,.67,.79), normal.y * .5 + .5);`
+          mix(vec3(.29,.19,.39), vec3(.72,.67,.79), normal.y * .5 + .5);
+        ${live ? 'reflectedLight.indirectDiffuse *= .52; reflectedLight.directDiffuse *= .64;' : ''}`
       );
     };
   });
   let nextBlink=0, lastTime=Infinity;
-  return {root, animate(phase:number,time:number,walk:number) {
-    if(time < lastTime) nextBlink=6.5+Math.random();
+  return {root, hand:limbs[1].arm, animate(phase:number,time:number,walk:number, cheer=0) {
+    if(time < lastTime) nextBlink=(live ? time+1.6 : 6.5)+Math.random();
     lastTime=time;
     const t=time-nextBlink;
     blink.value=T.MathUtils.smoothstep(t,0,.075)*(1-T.MathUtils.smoothstep(t,.108,.225));
     if(t>.225) nextBlink=time+2.6+Math.random()*3.6;
     const swing=Math.sin(phase)*walk;
-    body.position.y=.062*swing*swing;
-    body.rotation.z=.044*swing;
+    body.position.y=.062*swing*swing+cheer*.085*Math.abs(Math.sin(time*2*Math.PI));
+    body.rotation.z=.044*swing+cheer*.085*Math.sin(time*Math.PI);
+    head.rotation.x=-.17*cheer;
     head.rotation.y=.13*Math.sin(time*1.38);
     head.rotation.z=.055*Math.cos(time*1.97);
     tail.rotation.y=.58*Math.sin(time*3.4);
     for(const {s,leg,arm} of limbs) {
+      arm.rotation.z=s*(.63+cheer*(s>0 ? 1.42+.42*Math.sin(time*2*Math.PI) : .39));
       leg.rotation.x=.48*s*swing;
       leg.position.y=.64+.095*Math.max(0,-s*Math.cos(phase))*walk;
+      arm.position.z=cheer*.235;
       arm.rotation.x=-.57*s*swing;
+      if(s>0 && cheer>0) arm.rotation.set(-.98*cheer-.57*swing,0,arm.rotation.z,'ZXY');
     }
   }};
 }

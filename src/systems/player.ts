@@ -255,6 +255,10 @@ export default function createPlayer(ctx: Ctx): PlayerSystem {
   };
   sys.debug = debug;
 
+  if (matchMedia('(pointer: coarse)').matches) {
+    lockRefused = true;
+    input.bindTouch(hud.root, () => setScreen('pause'));
+  }
   if (autoplay) debug.start();
 
   sys.resize = (w, h) => {

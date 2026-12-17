@@ -74,6 +74,7 @@ function resize() {
 }
 
 function frame(dt: number) {
+  if (ctx.systems.player?.renderInterior?.(dt)) return;
   ctx.dt = dt;
   ctx.systems.player?.beforeFrame?.(ctx);
   syncEnvironment(ctx);
