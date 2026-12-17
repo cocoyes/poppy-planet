@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { parts, PI } from './parts';
+import { gallery } from './gallery';
 import screenUrl from './screens.webp';
 
 const pink=0xff72eb, ice=0x7ddfff, violet=0xb66aff;
@@ -16,12 +17,17 @@ export function softMap() {
   return new T.CanvasTexture(c);
 }
 
-export function stage(scene:T.Scene,soft:T.Texture) {
+export const loadScreens=()=>new T.TextureLoader().loadAsync(screenUrl);
+
+export function stage(scene:T.Scene,soft:T.Texture,screens:T.Texture) {
   const {root,add,build}=parts(scene);
   const box=(color:number,x:number,y:number,z:number,w:number,h:number,d:number,lit=false)=>
     add(root,lit?'line':'box',color,x,y,z,w,h,d);
+  const walls=gallery(scene);
+  const roof=new T.Group();
+  scene.add(roof);
+  const rig=parts(roof);
   const dark=0x211637;
-  const screens=new T.TextureLoader().load(screenUrl);
   screens.colorSpace=T.SRGBColorSpace;
   const led=new T.MeshBasicMaterial({map:screens,toneMapped:false});
   for(const s of [-1,0,1]) {
@@ -37,12 +43,20 @@ export function stage(scene:T.Scene,soft:T.Texture) {
     box(0x09091e,panel.position.x,4.38,panel.position.z-.14,w+.19,h+.18,.18).rotation.y=-s*.45;
   }
   box(0x1c1036,0,5,-6.6,42,18,.35);
-  box(0x170e2a,0,11,1,40,.26,36);
+  rig.add(rig.root,'box',0x170e2a,0,11,7,40,.26,36);
   for(let i=0;i<12;i++){
-    box(0x35214c,0,10.7,i*1.8-6,40,.36,.36);
-    box(i%2?0x853bbf:0x613093,0,10.48,i*1.8-6,40,.042,.065,true);
+    rig.add(rig.root,'box',0x35214c,0,10.7,i*1.8-6,40,.36,.36);
+    rig.add(rig.root,'line',i%2?0x853bbf:0x613093,0,10.48,i*1.8-6,40,.042,.065);
   }
-  box(0x211336,0,-.16,1,40,.28,32);
+  box(0x211336,0,-.16,8,36,.28,30);
+  for(const s of [-1,1]) {
+    for(const x of [6.64,8.2,11.93,13.91]){
+      box(0x8a52af,s*x,.003,10.24,.036,.014,14.14,true);
+    }
+    for(const z of [3.87,8.7,10.2,16.15,18.23]) {
+      box(0x8153a7,7.61*s,.003,z,12.62,.012,.035,true);
+    }
+  }
   for(const s of [-1,1]) {
     box(0x281545,s*11,4,-3,2.1,9,.3);
     for(let i=0;i<5;i++) {
@@ -132,26 +146,40 @@ export function stage(scene:T.Scene,soft:T.Texture) {
     box(0x9d51ee,s*4.8,.753,2.532-sweep(4.8),7.12,.03,.035,true).rotation.y=s*Math.atan(.31);
   }
   box(pink,0,.87,7.18,2.85,.043,.05,true);
-  const badge=new T.PlaneGeometry(2.73,.784);
-  const badgeUv=badge.attributes.uv;
-  for(let i=0;i<badgeUv.count;i++)
-    badgeUv.setXY(i,.218+badgeUv.getX(i)*.568,.646+badgeUv.getY(i)*.25);
-  const logo=new T.Mesh(badge,led);
-  logo.position.set(0,.426,7.188);
-  scene.add(logo);
+  // A light-lined ramp connects the stage extension to the central aisle.
+  const rampDepth=1.47;
+  const rampLength=Math.hypot(rampDepth,.86);
+  const ramp=new T.Mesh(new T.PlaneGeometry(2.8,rampLength),floor);
+  ramp.rotation.x=-PI/2+Math.atan2(.86,rampDepth);
+  ramp.position.set(0,.43,7.18+rampDepth/2);
+  scene.add(ramp);
+  const edge=new T.Shape();
+  edge.moveTo(0,0);
+  edge.lineTo(rampDepth,0);
+  edge.lineTo(0,.86);
+  edge.closePath();
+  const sidePanel=new T.ShapeGeometry(edge);
+  for(const s of [-1,1]) {
+    const side=new T.Mesh(sidePanel,new T.MeshPhongMaterial({color:dark,side:T.DoubleSide}));
+    side.rotation.y=-PI/2;
+    side.position.set(s*1.4,0,7.18);
+    scene.add(side);
+    box(0xffc1ff,s*1.4,.445,ramp.position.z,.045,.043,rampLength,true).rotation.x=Math.atan2(.86,rampDepth);
+  }
   for(let i=0;i<14;i++) {
     const x=(i-6.5)*1.19;
     box(0x100719,x,1.065,-2.39,.37,.41,.37);
     add(root,'bulb',colors[i%4],x,1.19,-2.16,.118,.117,.07);
   }
   for(const radius of [2.74,3.15,5.8,6.13]) {
-    add(root,'ring',radius===3.15?pink:0x874bd2,0,6.68,-.9,radius,radius,radius).rotation.x=PI/2;
-    add(root,'ring',0x413870,0,7.04,-.9,radius,radius,radius).rotation.x=PI/2;
+    rig.add(rig.root,'ring',radius===3.15?pink:0x874bd2,0,6.68,-.9,radius,radius,radius).rotation.x=PI/2;
+    rig.add(rig.root,'ring',0x413870,0,7.04,-.9,radius,radius,radius).rotation.x=PI/2;
     for(let i=0;i<40;i++) {
       const a=i*PI/20;
-      box(0x40365f,Math.cos(a)*radius,6.86,Math.sin(a)*radius-.9,.06,.47,.055).rotation.z=i%2?.62:-.62;
+      rig.add(rig.root,'box',0x40365f,Math.cos(a)*radius,6.86,Math.sin(a)*radius-.9,.06,.47,.055).rotation.z=i%2?.62:-.62;
     }
   }
+  rig.build(false);
   build(false);
   const equalizer=parts(scene);
   const bars=Array.from({length:100},(_,i)=>{
@@ -163,7 +191,7 @@ export function stage(scene:T.Scene,soft:T.Texture) {
   const glow=(color:number,x:number,y:number,z:number,size:number)=>{
     const sprite=new T.Sprite(new T.SpriteMaterial({map:soft,color,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
     sprite.position.set(x,y,z);
-    sprite.scale.setScalar(size);scene.add(sprite);return sprite;
+    sprite.scale.setScalar(size);roof.add(sprite);return sprite;
   };
   const shaftGeometry=new T.PlaneGeometry(1,1,1,24);
   shaftGeometry.translate(0,-.5,0);
@@ -175,13 +203,19 @@ export function stage(scene:T.Scene,soft:T.Texture) {
       uniforms:{tint:{value:new T.Color(color)},gain:{value:1}},
       transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,forceSinglePass:true,
       vertexShader:`varying vec2 v;
-        void main(){v=uv;vec3 p=position;p.x*=1.04-uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+        void main(){
+          v=uv;
+          vec4 centre=modelViewMatrix*vec4(0.,position.y,0.,1.);
+          vec2 axis=modelViewMatrix[1].xy;
+          centre.xy+=normalize(vec2(axis.y,-axis.x))*position.x*4.1*(1.04-uv.y);
+          gl_Position=projectionMatrix*centre;
+        }`,
       fragmentShader:`varying vec2 v;uniform vec3 tint;uniform float gain;
         void main(){float a=exp(-15.*pow(abs(v.x-.5),2.))*v.y;
         gl_FragColor=vec4(tint,gain*a);}`
     });
     const shaft=new T.Mesh(shaftGeometry,material);
-    shaft.position.set(x,6.52,z);shaft.scale.set(4.1,7,1);scene.add(shaft);
+    shaft.position.set(x,6.52,z);shaft.scale.set(4.1,7,1);roof.add(shaft);
     const halo=glow(color,x,6.52,z,1.7);
     glow(0xffffff,x,6.52,z,.38);
     return {shaft,halo};
@@ -196,11 +230,13 @@ export function stage(scene:T.Scene,soft:T.Texture) {
   dust.setAttribute('position',new T.Float32BufferAttribute(points,3));
   const glitter=new T.Points(dust,new T.PointsMaterial({map:soft,size:.103,color:0xffc4ff,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));
   scene.add(glitter);
-  return (beat:number)=>{
+  return (beat:number,camera:T.Camera,spacing:number)=>{
+    walls(camera);
+    roof.visible=camera.position.y<6.26;
     clock.value=beat;
     glitter.position.y=Math.sin(beat*.26)*.84;
     glitter.rotation.y=.08*Math.sin(beat*.21);
-    pools.forEach((p,i)=>p.position.x=(i-1)*3.28+.22*Math.sin(beat*PI));
+    pools.forEach((p,i)=>p.position.x=(i-1)*spacing+.22*Math.sin(beat*PI));
     bars.forEach((bar,i)=>{
       const h=.093+.424*Math.pow(Math.sin(i*.32+beat*1.53)*Math.cos(i*.41-beat*.76),2);
       bar.scale.y=h;bar.position.y=.152+h/2;

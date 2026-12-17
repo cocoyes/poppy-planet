@@ -10,7 +10,7 @@ export function joint(parent:T.Object3D,x=0,y=0,z=0) {
 
 // Batch rigid pieces by shape. Joints stay in a lightweight transform tree
 // outside the render scene, so a whole crowd costs only a few draw calls.
-export function parts(scene:T.Scene) {
+export function parts(scene:T.Object3D) {
   const root=new T.Object3D();
   const lit=new T.MeshPhongMaterial({shininess:32,specular:0x342541});
   const neon=new T.MeshBasicMaterial({toneMapped:false});

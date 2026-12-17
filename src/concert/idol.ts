@@ -15,7 +15,7 @@ export function idol({root,add}:Parts,index:number) {
   const torso=joint(base,0,1);
   const head=joint(torso,0,1.01,.02);
   const lead=index===1;
-  base.scale.setScalar(lead?1.06:.97);
+  base.scale.setScalar(lead?.86:.785);
   const oval=(parent:Object3D,color:number,x:number,y:number,z:number,w:number,h:number,d:number)=>
     add(parent,'sphere',color,x,y,z,w,h,d);
   // Layered jacket, pleated skirt, gold trim and star brooch.
@@ -97,10 +97,10 @@ export function idol({root,add}:Parts,index:number) {
   add(head,'box',gold,.421,.238,.531,.231,.052,.056).rotation.z=-.74;
 
   // Two side steps, alternating diagonal reaches, double overhead cheer, jump.
-  return (beat:number)=>{
+  return (beat:number,spacing:number)=>{
     const a=beat*PI, sway=Math.sin(a), bounce=Math.sin(a*2);
     const phrase=beat%8, lift=Math.max(0,Math.sin((phrase-7)*PI))*(phrase>7?1:0);
-    base.position.x=x+.22*sway;
+    base.position.x=(index-1)*spacing+.22*sway;
     base.position.y=.848+.017*(1-bounce)+lift*.28;
     torso.rotation.set(.06*bounce,-.24*sway,-.105*sway);
     head.rotation.set(.065*bounce,.15*sway,.125*Math.cos(a));

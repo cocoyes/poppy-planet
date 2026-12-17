@@ -11,7 +11,7 @@ import { WalkMap } from './navigation';
 import { WalkCamera } from './walkCamera';
 import { bindGestures } from './gestures';
 import { Destination, pickSurface } from './destination';
-import { concert } from '../concert/concert';
+import type { concert } from '../concert/concert';
 
 const V = T.Vector3;
 const TAU = Math.PI * 2;
@@ -182,8 +182,21 @@ export function createWalk(ctx:Ctx): PlayerSystem {
   const hideHud=new URLSearchParams(location.search).get('hud')==='0';
   hud.hidden=hideHud;
   let show:ReturnType<typeof concert>|undefined;
+  const loading=document.getElementById('show-loading')!;
+  const back=document.getElementById('exit-show')!;
+  let pending:AbortController|undefined;
+  function cancelLoading() {
+    pending?.abort();
+    pending=undefined;
+    back.onclick=null;
+    loading.hidden=back.hidden=true;
+    hud.hidden=hideHud;
+    audio?.setMuted(muted);
+    lastFrame=performance.now();
+  }
   function leave() {
     if(!show) return;
+    loading.hidden=true;
     show.dispose();
     show=undefined;
     hud.hidden=hideHud;
@@ -203,12 +216,27 @@ export function createWalk(ctx:Ctx): PlayerSystem {
     camera.reset(forward,false);
     audio?.setMuted(muted);
   }
-  function enter() {
-    if(show || age<0 || !ctx.scene.getObjectByName('Poptix')) return;
+  async function enter() {
+    if(show || pending || age<0 || !ctx.scene.getObjectByName('Poptix')) return;
     finish();
-    show=concert(ctx,leave,!muted);
     hud.hidden=true;
     audio?.setMuted(true);
+    const controller=pending=new AbortController();
+    loading.hidden=back.hidden=false;
+    back.onclick=cancelLoading;
+    try {
+      const {concert,loadScreens}=await import('../concert/concert');
+      if(controller.signal.aborted) return;
+      const screens=await loadScreens();
+      if(controller.signal.aborted) { screens.dispose();return; }
+      show=concert(ctx,leave,!muted,screens);
+      pending=undefined;
+    } catch(error) {
+      if(controller.signal.aborted) return;
+      cancelLoading();
+      destination.show(null,'场馆加载失败，请重试');
+      console.warn('Poptix',error);
+    }
   }
   document.getElementById('concert')!.onclick=enter;
   function toggle(id:string,action:()=>boolean) {
@@ -233,8 +261,8 @@ export function createWalk(ctx:Ctx): PlayerSystem {
     spawn();
   };
   bindGestures(ctx.canvas,{
-    drag:(x,y)=>{if(!show) camera.drag(x,y);},
-    zoom:delta=>{if(!show) camera.scroll(delta);},
+    drag:(x,y)=>(show??camera).drag(x,y),
+    zoom:delta=>(show??camera).scroll(delta),
     tap(x,y) {
       if(age<0) return;
       if(show) return show.tap(x,y);
@@ -264,8 +292,9 @@ export function createWalk(ctx:Ctx): PlayerSystem {
 
   return {position,flying:false,altitude:0,
     renderInterior(dt) {
-      if(!show) return false;
+      if(!show) return !!pending;
       show.render(dt);
+      if(!loading.hidden) loading.hidden=true;
       return true;
     },
     beforeFrame({dt,sunDir}) {
