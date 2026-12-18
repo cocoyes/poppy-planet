@@ -32,6 +32,12 @@ window.addEventListener('unhandledrejection', (e) => fail(`rejection: ${e.reason
 
 
 
+const loading = document.getElementById('planet-loading')!;
+if (mode === 'shot') loading.remove();
+else {
+  // Give the inline splash a paint before synchronous WebGL setup, even on a warm cache.
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+}
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = createContext(canvas, mode);
 ctx.renderer.debug.onShaderError = (gl, program, vs, fs) => {
@@ -140,6 +146,7 @@ async function boot() {
   if (mode === 'shot') return; // tools drive everything through __tp
 
   const clock = new THREE.Clock();
+  let firstFrame = true;
   ctx.renderer.setAnimationLoop(() => {
     const delta = clock.getDelta();
     adapt(delta);
@@ -148,6 +155,13 @@ async function boot() {
     if (mode === 'cinematic' && cinematic) cinematic.applyCinematic(ctx.time % cinematic.DURATION, ctx);
     else if (!ctx.systems.player?.beforeFrame) sunDirFromAngle(SUN_START + (ctx.time / DAY_LENGTH) * Math.PI * 2, ctx.sunDir);
     frame(dt);
+    if (firstFrame) {
+      firstFrame = false;
+      requestAnimationFrame(() => {
+        const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 320;
+        loading.animate([{opacity:1}, {opacity:0}], {duration,fill:'forwards'}).onfinish = () => loading.remove();
+      });
+    }
   });
 }
 
