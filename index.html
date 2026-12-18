@@ -49,14 +49,24 @@
       #walk-status { bottom:calc(26px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
         white-space:nowrap; color:white; font:500 14px/1.5 system-ui,sans-serif; border:1px solid #ffffff52;
         padding:9px 18px; border-radius:24px; background:#25183aba; backdrop-filter:blur(12px); }
-      #destination { width:12px; height:12px; border:3px solid white; background:#a361ee; border-radius:50% 50% 50% 0;
-        transform:translate(-50%,-115%) rotate(-45deg); box-shadow:0 2px 7px #2c154988; }
-      #destination::after { content:""; position:absolute; inset:4px; background:white; border-radius:50%; }
+      #destination { width:26px; height:26px; border:3px solid #ffcefa; border-radius:50%;
+        translate:-50% -50%; box-shadow:0 0 8px #8126b9, inset 0 0 6px #8126b9; }
+      #poppy-speech { position:fixed; pointer-events:none; user-select:none; transform:translate(-50%,-100%);
+        width:max-content; max-width:min(17em,80vw); padding:10px 15px; border-radius:18px;
+        background:#fffafd; color:#37244f; font:550 15px/1.55 system-ui,sans-serif; text-align:center;
+        text-wrap:balance; filter:drop-shadow(0 3px 7px #26184240); }
+      #poppy-speech::after { content:""; position:absolute; bottom:-5px; width:12px; height:12px;
+        left:clamp(12px,calc(50% + var(--tip) - 6px),100% - 24px); background:inherit;
+        transform:rotate(45deg); border-radius:0 0 3px; }
+      @media(max-height:620px) {
+        #poppy-speech { font-size:13px; line-height:1.4; padding:6px 12px; border-radius:14px; }
+      }
     </style>
   </head>
   <body>
     <canvas id="game" aria-label="点击陆地让 Poppy 前往，拖动旋转视角，滚轮或双指缩放"></canvas>
     <div id="destination" hidden></div>
+    <div id="poppy-speech" role="status" hidden></div>
     <div id="walk-status" role="status" hidden></div>
     <div id="ui"></div>
     <div id="show-loading" role="status" hidden><strong>✦ Poptix</strong>正在准备舞台…</div>

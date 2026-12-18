@@ -3,6 +3,7 @@ import { heightAt, R, smoothstep } from '../core/terrain';
 
 const X = new V(1,0,0), Y = new V(0,1,0);
 const overhead = .56;
+export const INTRO_SECONDS = 5.6;
 
 export class WalkCamera {
   private zoom = 1;
@@ -64,7 +65,7 @@ export class WalkCamera {
 
   update(dt: number, age: number, up: V, forward: V, position: V, nearby: {pos: V; radius: number}[]) {
     const {cam,view,direction,probe,right} = this;
-    if (this.intro) this.zoom = 1-smoothstep(0,5.6,age);
+    if (this.intro) this.zoom = 1-smoothstep(0,INTRO_SECONDS,age);
     else {
       // Stay above the surface while returning from the opposite hemisphere.
       const goal = this.detached ? Math.max(overhead,this.goal) : this.goal;

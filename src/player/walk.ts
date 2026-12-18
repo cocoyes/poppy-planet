@@ -7,8 +7,10 @@ import { getColliders } from '../systems/village';
 import { Ambience } from '../audio/ambience';
 import { nightAt } from '../core/lighting';
 import { createPoppy } from './poppy';
+import { Speech } from './speech';
+import { planetLines } from './lines';
 import { WalkMap } from './navigation';
-import { WalkCamera } from './walkCamera';
+import { INTRO_SECONDS, WalkCamera } from './walkCamera';
 import { bindGestures } from './gestures';
 import { Destination, pickSurface } from './destination';
 import type { concert } from '../concert/concert';
@@ -39,6 +41,14 @@ export function createWalk(ctx:Ctx): PlayerSystem {
   let paused=false, audio: Ambience | undefined, muted=true;
   const camera = new WalkCamera(ctx.camera,document.getElementById('planet')!,document.getElementById('locate')!);
   const destination = new Destination();
+  const speech = new Speech(poppy.head);
+  function lines() {
+    const frame = ctx.scene.getObjectByName('Poptix')?.userData.frame;
+    const byHall = !!frame && probe.setFromMatrixPosition(frame).distanceTo(position) < 12;
+    const a = .68 + age * TAU / 300;
+    const rising = up.dot(sunrise)*Math.cos(a) > up.dot(origin)*Math.sin(a);
+    return planetLines(position, up, up.dot(ctx.sunDir), rising, byHall);
+  }
   let map: WalkMap;
   let search: ReturnType<WalkMap['route']> | undefined;
   let route: T.Vector3[] = [];
@@ -52,7 +62,7 @@ export function createWalk(ctx:Ctx): PlayerSystem {
     turn = 0;
     restUntil = age + 3;
     nextTurn = restUntil + 3;
-    destination.show(null,message);
+    destination.message(message);
   }
 
   function ahead(distance:number, angle:number) {
@@ -60,6 +70,8 @@ export function createWalk(ctx:Ctx): PlayerSystem {
     return probe.copy(up).multiplyScalar(R).addScaledVector(direction,distance).normalize();
   }
   function spawn() {
+    speech.reset(0);
+    destination.mark(null);
     all=obstacles();
     nearby=all;
     map=new WalkMap(all);
@@ -105,7 +117,10 @@ export function createWalk(ctx:Ctx): PlayerSystem {
     const distance=up.angleTo(goal)*R;
     if(distance<.001) {
       route.shift();
-      if(!route.length) finish('到啦！');
+      if(!route.length) {
+        finish();
+        speech.say('到啦！', 2000);
+      }
       return 0;
     }
     direction.copy(goal).projectOnPlane(up).normalize();
@@ -135,7 +150,7 @@ export function createWalk(ctx:Ctx): PlayerSystem {
     }
     if(search || age<restUntil || dt<=0) return 0;
     if(route.length) return follow(dt);
-    if(age<5.6) return 0;
+    if(age<INTRO_SECONDS) return 0;
     if(Math.abs(turn)<.04) {
       if(!map.clear(ahead(.55,0),.76) || !map.clear(ahead(1.35,0),.85)) {
         // Choose the smallest safe turn, checking both sides before turning back.
@@ -170,7 +185,7 @@ export function createWalk(ctx:Ctx): PlayerSystem {
         if(!step.value) finish('没有找到陆路，换个地方吧');
         else {
           route=step.value;
-          destination.show(route[route.length-1],paused ? '已选好路线，继续漫游后出发' : '');
+          destination.message(paused ? '已选好路线，继续漫游后出发' : '');
         }
         break;
       }
@@ -198,6 +213,7 @@ export function createWalk(ctx:Ctx): PlayerSystem {
     if(!show) return;
     loading.hidden=true;
     show.dispose();
+    speech.reset();
     show=undefined;
     hud.hidden=hideHud;
     const frame=ctx.scene.getObjectByName('Poptix')!.userData.frame as T.Matrix4;
@@ -209,7 +225,7 @@ export function createWalk(ctx:Ctx): PlayerSystem {
     forward.set(0,0,1).transformDirection(frame).projectOnPlane(up).normalize();
     surfacePoint(up,position);
     nearby=all.filter(o=>o.pos.distanceToSquared(position)<(o.radius+12)**2);
-    age=Math.max(age,5.6);
+    age=Math.max(age,INTRO_SECONDS);
     lastFrame=performance.now();
     finish();
     nextScan=0;
@@ -220,6 +236,8 @@ export function createWalk(ctx:Ctx): PlayerSystem {
     if(show || pending || age<0 || !ctx.scene.getObjectByName('Poptix')) return;
     finish();
     hud.hidden=true;
+    speech.reset();
+    destination.mark(null);
     audio?.setMuted(true);
     const controller=pending=new AbortController();
     loading.hidden=back.hidden=false;
@@ -234,7 +252,7 @@ export function createWalk(ctx:Ctx): PlayerSystem {
     } catch(error) {
       if(controller.signal.aborted) return;
       cancelLoading();
-      destination.show(null,'场馆加载失败，请重试');
+      destination.message('场馆加载失败，请重试');
       console.warn('Poptix',error);
     }
   }
@@ -280,13 +298,15 @@ export function createWalk(ctx:Ctx): PlayerSystem {
       const goal=pickSurface(ctx.camera,x,y);
       if(!goal) return;
       if(!map.clear(goal)) {
+        destination.mark(null);
         finish(heightAt(goal)<.31 ? '请选择远离海水的陆地' : '这里无法落脚，换个地方吧');
         return;
       }
       finish();
       restUntil=0;
       search=map.route(up.clone(),goal);
-      destination.show(goal,'正在找路…');
+      destination.mark(goal);
+      destination.message('正在找路…');
     }
   });
 
@@ -302,7 +322,7 @@ export function createWalk(ctx:Ctx): PlayerSystem {
       const now=performance.now();
       const elapsed=(now-lastFrame)/1000;
       lastFrame=now;
-      if(!paused) age+=age<5.6 ? Math.min(.5,Math.max(dt,elapsed)) : dt;
+      if(!paused) age+=age<INTRO_SECONDS ? Math.min(.5,Math.max(dt,elapsed)) : dt;
       const a=.68+age*TAU/300;
       sunDir.copy(origin).multiplyScalar(Math.cos(a)).addScaledVector(sunrise,Math.sin(a));
     },
@@ -315,6 +335,7 @@ export function createWalk(ctx:Ctx): PlayerSystem {
       if(!paused) poppy.animate(phase,age,Math.min(1.1,speed));
       camera.update(dt,age,up,forward,position,nearby);
       destination.update(ctx.camera);
+      if(!hideHud) speech.update(ctx.camera,lines,!paused && age>=INTRO_SECONDS,position.dot(ctx.camera.position)>position.lengthSq());
       audio?.update(dt,{coast:1-smoothstep(0,3,heightAt(up)),foliage:.7,
         night:nightAt(position,sunDir),altitude:0,speed,flying:false,paused});
     }

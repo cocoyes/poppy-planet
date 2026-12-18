@@ -171,7 +171,7 @@ export function createPoppy(live = false) {
     };
   });
   let nextBlink=0, lastTime=Infinity;
-  return {root, hand:limbs[1].arm, animate(phase:number,time:number,walk:number, cheer=0) {
+  return {root, head, hand:limbs[1].arm, animate(phase:number,time:number,walk:number, cheer=0) {
     if(time < lastTime) nextBlink=(live ? time+1.6 : 6.5)+Math.random();
     lastTime=time;
     const t=time-nextBlink;

@@ -22,6 +22,10 @@ export const order = 20;
 
 export interface Collider { x: number; y: number; z: number; r: number }
 const colliders: Collider[] = [];
+const boatPositions: THREE.Vector3[] = [];
+export function nearBoat(position: THREE.Vector3) {
+  return boatPositions.some(p => p.distanceToSquared(position) < 8 ** 2);
+}
 /** World-space bounding circles (centre on the ground + radius) of solid things the player must not walk through. */
 export function getColliders(): Collider[] {
   return colliders;
@@ -72,6 +76,7 @@ function addCollider(world: THREE.Matrix4, local: THREE.Vector3, r: number) {
 
 export default function createVillage(ctx: Ctx): System {
   colliders.length = 0;
+  boatPositions.length = 0;
   const r = rng(4242);
   const b = new MeshBuilder();
   const smokeSources: THREE.Vector3[] = [];
@@ -518,6 +523,7 @@ export default function createVillage(ctx: Ctx): System {
         }
       }
     const m = frameAt(best, pierYaw + 2.4, heightAt(best) + 0.1);
+    boatPositions.push(new THREE.Vector3().setFromMatrixPosition(m));
     m.multiply(M([0, 0, 0], [0.06, 0, 0.22]));
     b.begin(m, null);
     rowingBoat(b, r, col(0x3f7f9e), col(0xf2ece0));
@@ -552,6 +558,7 @@ export default function createVillage(ctx: Ctx): System {
   boat.receiveShadow = true;
   ctx.scene.add(boat);
   const boatDir = pierAt(s1 - 3.2, 2.3);
+  boatPositions.push(boatDir.clone().multiplyScalar(R));
   const boatQ = uprightQuaternion(boatDir, pierYaw + 0.12, new THREE.Quaternion());
 
   // lighthouse beams: two opposite soft cones sweeping around the local up axis

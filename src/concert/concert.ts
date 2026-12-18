@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type { Ctx } from '../core/context';
 import { createPoppy } from '../player/poppy';
+import { Speech } from '../player/speech';
 import { VenueCamera } from './camera';
 import { walkTo } from './aisles';
 import { parts, PI } from './parts';
@@ -38,6 +39,12 @@ export function concert(ctx:Ctx,leave:()=>void,sound:boolean,screens:T.Texture) 
   const dancers=[0,1,2].map(i=>idol(band,i));
   const poses=dancers.map(d=>d.pose);
   const lead=poses[1];
+  function lines() {
+    if(lead.singAlong>.3) return ['这句一起唱！','轮到我们啦！','大声唱出来！'];
+    if(lead.wave>.3) return ['在跟我们挥手耶！','这里！这里！','快挥挥手！'];
+    if(poses[0].solo>0 || poses[2].solo>0) return ['这段独舞好帅！','这个动作我也想学！'];
+    return ['荧光棒举高高！','跟我一起摇！','哇，一片星海！','这束光好美！','小爪子拍起来！','一起跳！'];
+  }
   const sync=band.build();
   scene.add(new T.HemisphereLight(0xffebff,0x964dcb,1.12));
   const key=new T.DirectionalLight(0xffebdf,1.63);
@@ -49,6 +56,7 @@ export function concert(ctx:Ctx,leave:()=>void,sound:boolean,screens:T.Texture) 
   scene.add(key,rim,fill);
 
   const poppy=createPoppy(true), {root,hand}=poppy;
+  const speech=new Speech(poppy.head);
   root.scale.setScalar(.445);
   scene.add(root);
   const wand=new T.Group();
@@ -136,6 +144,7 @@ export function concert(ctx:Ctx,leave:()=>void,sound:boolean,screens:T.Texture) 
       phase+=Math.abs(step)*7.7;
       cheer=T.MathUtils.damp(cheer,moving?0:1,9,dt);
       poppy.animate(phase,time,moving?1:0,cheer);
+      speech.update(camera,lines);
       wand.quaternion.copy(hand.quaternion).invert();
       wand.rotateZ(-.55+.32*Math.sin(beat*PI));
       wand.rotateX(.24);
@@ -143,6 +152,7 @@ export function concert(ctx:Ctx,leave:()=>void,sound:boolean,screens:T.Texture) 
       post.draw(scene,camera);
     },
     dispose(){
+      speech.reset();
       window.removeEventListener('keydown',keydown);
       back.hidden=music.hidden=true;
       back.onclick=music.onclick=null;

@@ -39,10 +39,23 @@ export class Destination {
   private screen = new Vector3();
   private timer = 0;
 
-  show(d: Vector3 | null, message = '') {
-    window.clearTimeout(this.timer);
+  private pulse?: Animation;
+
+  mark(d: Vector3 | null) {
+    this.pulse?.cancel();
     this.marker.hidden = !d;
-    if (d) surfacePoint(d,this.point,.18);
+    if (!d) return;
+    surfacePoint(d,this.point,.06);
+    this.pulse = this.marker.animate([
+      {transform:'scale(.55)',opacity:1},
+      {transform:'scale(1)',opacity:1,offset:.3},
+      {transform:'scale(1.6)',opacity:0}
+    ],{duration:850,fill:'forwards'});
+    this.pulse.onfinish = () => this.marker.hidden = true;
+  }
+
+  message(message = '') {
+    window.clearTimeout(this.timer);
     this.status.textContent = message;
     this.status.hidden = !message;
     if (message) this.timer = window.setTimeout(()=>this.status.hidden=true,2200);
