@@ -54,6 +54,7 @@ export function createWalk(ctx:Ctx): PlayerSystem {
   let route: T.Vector3[] = [];
   let retried = false;
   let restUntil = 0;
+  let resumeRoamingAt = 0;
 
   function finish(message = '') {
     search = undefined;
@@ -77,6 +78,7 @@ export function createWalk(ctx:Ctx): PlayerSystem {
     map=new WalkMap(all);
     finish();
     restUntil=0;
+    resumeRoamingAt=0;
     let found=false;
     for(let i=0;i<800;i++) {
       up.randomDirection();
@@ -119,6 +121,7 @@ export function createWalk(ctx:Ctx): PlayerSystem {
       route.shift();
       if(!route.length) {
         finish();
+        resumeRoamingAt = performance.now() + 40_000;
         speech.say('到啦！', 2000);
       }
       return 0;
@@ -150,6 +153,7 @@ export function createWalk(ctx:Ctx): PlayerSystem {
     }
     if(search || age<restUntil || dt<=0) return 0;
     if(route.length) return follow(dt);
+    if(performance.now() < resumeRoamingAt) return 0;
     if(age<INTRO_SECONDS) return 0;
     if(Math.abs(turn)<.04) {
       if(!map.clear(ahead(.55,0),.76) || !map.clear(ahead(1.35,0),.85)) {
